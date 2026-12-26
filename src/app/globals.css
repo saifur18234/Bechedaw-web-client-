@@ -1,0 +1,13 @@
+@import "tailwindcss";
+
+@theme {
+  --color-brand: #0b6b4f;
+  --color-brand-dark: #084c38;
+  --color-brand-deep: #062e22;
+  --color-accent: #e8a33d;
+  --color-paper: #f7f6f2;
+  --font-display: var(--font-display);
+}
+
+html { scroll-behavior: smooth; }
+::selection { background: #0b6b4f; color: #fff; }
