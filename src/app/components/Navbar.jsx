@@ -1,11 +1,11 @@
 /* eslint-disable react-hooks/set-state-in-effect -- data fetching on mount sets loading/data state */
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Tag, Menu, X, ChevronDown, Search, LogOut, LayoutDashboard, Package, Heart, Settings, Store, List } from "lucide-react";
+import { Tag, Menu, X, ChevronDown, Search, LogOut, LayoutDashboard, Package, Heart, Settings, Store, List, Tags, ShoppingBag } from "lucide-react";
 import { authClient } from "../lib/auth-client";
-import { clearTokenCache, dashboardFor } from "../lib/api";
+import { api, clearTokenCache } from "../lib/api";
 import toast from "react-hot-toast";
 
 const links = [
@@ -22,6 +22,27 @@ export default function Navbar() {
   const user = session?.user;
   const [open, setOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const profileRef = useRef(null); // profile button + dropdown container (outside-click close)
+
+  // Close the profile dropdown on any outside click/tap or Escape. Listeners
+  // attach only while open and are always removed on close/unmount. Clicks
+  // inside the container (button, header, items) are ignored here — item
+  // clicks close via their own onClick, the button toggles via its onClick.
+  useEffect(() => {
+    if (!profileOpen) return;
+    const onPointerDown = (e) => {
+      if (profileRef.current && !profileRef.current.contains(e.target)) setProfileOpen(false);
+    };
+    const onKeyDown = (e) => { if (e.key === "Escape") setProfileOpen(false); };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("touchstart", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("touchstart", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [profileOpen]);
   const [q, setQ] = useState("");
   const [imgErr, setImgErr] = useState(false);
 
@@ -33,16 +54,47 @@ export default function Navbar() {
     toast.success("Logged out");
     router.replace("/login"); router.refresh();
   };
-  const dash = dashboardFor(user);
-  const dashLink = user?.role === "admin" ? "/dashboard/admin" : user?.role === "seller" ? "/dashboard/seller" : "/dashboard/user";
-  const menuItems = [
-    { icon: LayoutDashboard, label: "Dashboard", href: dash },
-    ...(user?.role === "seller" ? [{ icon: List, label: "My Listings", href: "/dashboard/seller/listings" }] : []),
-    { icon: Package, label: "My Orders", href: user?.role === "seller" ? "/dashboard/seller/purchases" : "/dashboard/user/orders" },
-    { icon: Heart, label: "Wishlist", href: "/dashboard/user/wishlist" },
-    { icon: Store, label: "Become a Seller", href: "/become-a-seller" },
-    { icon: Settings, label: "Profile Settings", href: user?.role === "seller" ? "/dashboard/seller/profile" : user?.role === "admin" ? "/dashboard/admin" : "/dashboard/user/profile" },
-  ];
+  // Menu is built from the DB-authoritative profile (role/sellerStatus from
+  // /api/users/me) because the session cookie-cache can be stale after an
+  // admin approves/rejects a seller application. Falls back to session data.
+  const [me, setMe] = useState(null);
+  useEffect(() => {
+    if (!user) { setMe(null); return; }
+    let cancelled = false;
+    api.get("/api/users/me").then((r) => { if (!cancelled) setMe(r.data); }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [user?.id, user?.email, profileOpen]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const effRole = me?.role || user?.role;
+  const effStatus = me?.sellerStatus || user?.sellerStatus;
+  const isApprovedSeller = effRole === "seller" && effStatus === "approved";
+  // Pending/rejected applicants are still buyers (role stays "user" until
+  // approval), so they fall through to the buyer menu below.
+
+  let menuItems = [];
+  if (effRole === "admin") {
+    menuItems = [
+      { icon: LayoutDashboard, label: "Admin Dashboard", href: "/dashboard/admin" },
+      { icon: Settings, label: "Profile Settings", href: "/dashboard/user/profile" },
+    ];
+  } else if (isApprovedSeller) {
+    menuItems = [
+      { icon: LayoutDashboard, label: "Seller Dashboard", href: "/dashboard/seller" },
+      { icon: List, label: "My Listings", href: "/dashboard/seller/listings" },
+      { icon: Tags, label: "My Sales", href: "/dashboard/seller/sales" },
+      { icon: ShoppingBag, label: "My Purchases", href: "/dashboard/seller/purchases" },
+      { icon: Heart, label: "Wishlist", href: "/dashboard/user/wishlist" },
+      { icon: Settings, label: "Profile Settings", href: "/dashboard/seller/profile" },
+    ];
+  } else {
+    menuItems = [
+      { icon: LayoutDashboard, label: "Buyer Dashboard", href: "/dashboard/user" },
+      { icon: Package, label: "My Orders", href: "/dashboard/user/orders" },
+      { icon: Heart, label: "Wishlist", href: "/dashboard/user/wishlist" },
+      { icon: Store, label: "Become a Seller", href: "/become-a-seller" },
+      { icon: Settings, label: "Profile Settings", href: "/dashboard/user/profile" },
+    ];
+  }
 
   return (
     <header className="sticky top-0 z-40 border-b border-stone-200 bg-white/95 backdrop-blur">
@@ -63,8 +115,8 @@ export default function Navbar() {
 
         <div className="ml-auto flex items-center gap-2 md:ml-0">
           {isPending ? <div className="h-9 w-24 animate-pulse rounded-lg bg-stone-200" /> : user ? (
-            <div className="relative">
-              <button onClick={() => setProfileOpen(!profileOpen)} className="flex items-center gap-2 rounded-full border border-stone-200 bg-white py-1.5 pl-1.5 pr-2.5 transition hover:border-brand/40" aria-expanded={profileOpen}>
+            <div className="relative" ref={profileRef}>
+              <button onClick={() => setProfileOpen(!profileOpen)} className="flex items-center gap-2 rounded-full border border-stone-200 bg-white py-1.5 pl-1.5 pr-2.5 transition hover:border-brand/40" aria-expanded={profileOpen} aria-haspopup="menu">
                 <span className="grid h-7 w-7 place-items-center overflow-hidden rounded-full bg-brand text-xs font-bold text-white">
                   {user.image && !imgErr ? <img src={user.image} alt="" onError={() => setImgErr(true)} className="h-full w-full object-cover" /> : (user.name?.charAt(0) || "U").toUpperCase()}
                 </span>
@@ -76,7 +128,7 @@ export default function Navbar() {
                   <div className="border-b border-stone-100 px-4 py-3">
                     <p className="truncate text-sm font-semibold text-stone-900">{user.name}</p>
                     <p className="truncate text-xs text-stone-500">{user.email}</p>
-                    <span className="mt-1.5 inline-block rounded-full bg-brand/10 px-2 py-0.5 text-[11px] font-semibold capitalize text-brand-dark">{user.role}{user.sellerStatus && user.sellerStatus !== "none" ? ` · ${user.sellerStatus}` : ""}</span>
+                    <span className={`mt-1.5 inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold capitalize ${user.sellerStatus === "approved" ? "bg-emerald-100 text-emerald-800" : user.sellerStatus === "pending" ? "bg-blue-100 text-blue-800" : user.sellerStatus === "rejected" ? "bg-red-100 text-red-800" : "bg-brand/10 text-brand-dark"}`}>{user.role}{user.sellerStatus && user.sellerStatus !== "none" ? ` · ${user.sellerStatus}` : ""}</span>
                   </div>
                   <div className="p-1.5">
                     {menuItems.map((m) => (

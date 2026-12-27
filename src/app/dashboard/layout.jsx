@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  LayoutDashboard, Package, Heart, Star, User, Store, List, PlusCircle, ShoppingBag, Tag, Users, ShieldCheck, CreditCard, FolderTree, Bell, ArrowLeft, Loader2,
+  LayoutDashboard, Package, Heart, Star, User, Store, List, PlusCircle, ShoppingBag, Tag, Users, ShieldCheck, CreditCard, FolderTree, Bell, ArrowLeft, Loader2, Clock,
 } from "lucide-react";
 import { authClient } from "../lib/auth-client";
 import { api } from "../lib/api";
@@ -15,6 +15,7 @@ const MENUS = {
     { href: "/dashboard/user/wishlist", label: "Wishlist", icon: Heart },
     { href: "/dashboard/user/reviews", label: "My Reviews", icon: Star },
     { href: "/dashboard/user/become-seller", label: "Become a Seller", icon: Store },
+    { href: "/dashboard/user/application-status", label: "Application Status", icon: Clock },
     { href: "/dashboard/user/profile", label: "Profile Settings", icon: User },
   ],
   seller: [
@@ -50,20 +51,41 @@ export default function DashboardLayout({ children }) {
   const loadNotes = () => api.get("/api/notifications/mine").then((r) => { setNotes(r.data || []); setUnread(r.unread || 0); }).catch(() => {});
   useEffect(() => { if (user) loadNotes(); }, [user?.id]); // eslint-disable-line
 
+  // Role authority: the session cookie-cache can be stale because seller
+  // application approve/reject and admin promotion update role/sellerStatus
+  // directly in MongoDB. Gate cross-section access on the DB role
+  // (/api/users/me); the actual role takes priority over sellerStatus
+  // (e.g. role=user + sellerStatus=rejected is a Buyer, not a Seller).
+  const [me, setMe] = useState(null);
+  const [meResolved, setMeResolved] = useState(false);
   useEffect(() => {
-    if (isPending || !user) return;
-    if (section === "admin" && user.role !== "admin") router.replace("/unauthorized");
-    if (section === "seller" && user.role !== "seller") router.replace("/become-a-seller");
-  }, [isPending, user, section, router]);
+    if (!user) return;
+    let cancelled = false;
+    api.get("/api/users/me")
+      .then((r) => { if (!cancelled) setMe(r.data); })
+      .catch(() => {})
+      .finally(() => { if (!cancelled) setMeResolved(true); });
+    return () => { cancelled = true; };
+  }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const effRole = me?.role || user?.role;
+
+  useEffect(() => {
+    if (isPending || !user || !meResolved) return;
+    if (section === "admin" && effRole !== "admin") router.replace("/unauthorized");
+    if (section === "seller" && effRole !== "seller")
+      router.replace(effRole === "admin" ? "/dashboard/admin" : "/dashboard/user");
+  }, [isPending, user, meResolved, effRole, section, router]);
 
   if (isPending || !user) {
     return <div className="mx-auto max-w-7xl px-4 py-16"><div className="flex items-center gap-3 text-stone-500"><Loader2 className="h-5 w-5 animate-spin" /> Loading your dashboard…</div><div className="mt-6 grid gap-4 sm:grid-cols-3">{[1, 2, 3].map((i) => <div key={i} className="h-28 animate-pulse rounded-2xl bg-stone-200" />)}</div></div>;
   }
   // Role mismatch → redirect running; avoid flashing the wrong dashboard.
-  if (section === "admin" && user.role !== "admin") return null;
-  if (section === "seller" && user.role !== "seller") return null;
+  if (section === "admin" && effRole !== "admin") return null;
+  if (section === "seller" && effRole !== "seller") return null;
 
-  const menuSection = section || (user.role === "admin" ? "admin" : user.role === "seller" ? "seller" : "user");
+  // Original behaviour restored: the menu follows the URL section; the DB
+  // role only decides cross-section redirects above (and the fallback here).
+  const menuSection = section || (effRole === "admin" ? "admin" : effRole === "seller" ? "seller" : "user");
   const menu = MENUS[menuSection];
 
   return (
@@ -76,14 +98,19 @@ export default function DashboardLayout({ children }) {
           <div className="min-w-0">
             <p className="truncate text-sm font-bold">{user.name}</p>
             <p className="truncate text-xs text-stone-500">{user.email}</p>
-            <span className="mt-0.5 inline-block rounded-full bg-brand/10 px-2 py-0.5 text-[11px] font-semibold capitalize text-brand-dark">
+            <span className={`mt-0.5 inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold capitalize ${user.role === "seller" ? (user.sellerStatus === "approved" ? "bg-emerald-100 text-emerald-800" : user.sellerStatus === "rejected" ? "bg-red-100 text-red-800" : "bg-blue-100 text-blue-800") : "bg-brand/10 text-brand-dark"}`}>
               {user.role}{user.role === "seller" ? ` · ${user.sellerStatus || "pending"}` : ""}
             </span>
           </div>
         </div>
         <nav className="mt-3 flex gap-1 overflow-x-auto lg:flex-col lg:overflow-visible">
           {menu.map((m) => {
-            const active = pathname === m.href || (m.href !== `/dashboard/${menuSection}` && pathname.startsWith(m.href));
+            // Longest-match-wins: exactly one item active per route. A nested
+            // route (e.g. listings/create, listings/[id]/edit) activates its
+            // most specific menu item, never also its parent section.
+            const candidates = menu.filter((x) => pathname === x.href || pathname.startsWith(`${x.href}/`));
+            const activeItem = candidates.sort((a, b) => b.href.length - a.href.length)[0];
+            const active = activeItem?.href === m.href;
             return (
               <Link key={m.href} href={m.href} className={`flex shrink-0 items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition ${active ? "bg-brand text-white" : "text-stone-600 hover:bg-stone-50 hover:text-brand"}`}>
                 <m.icon className="h-4 w-4 shrink-0" />{m.label}

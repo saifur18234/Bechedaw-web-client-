@@ -1,6 +1,5 @@
-/* eslint-disable react-hooks/set-state-in-effect -- data fetching on mount sets loading/data state */
 "use client";
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { CheckCircle2, Loader2, AlertTriangle, RefreshCw } from "lucide-react";
@@ -16,13 +15,26 @@ function SuccessInner() {
   const [message, setMessage] = useState("Verifying your payment with Stripe…");
   const [order, setOrder] = useState(null);
   const tries = useRef(0);
+  const startedRef = useRef(null); // auto-verify already started for this session (StrictMode/remount guard)
+  const runningRef = useRef(false); // a verify call is already in flight
+  const notifiedRef = useRef(null); // success toast already shown for this session
+
+  const markPaid = useCallback((orderData, msg) => {
+    setState("paid"); setOrder(orderData); setMessage(msg);
+    if (notifiedRef.current !== sessionId) {
+      notifiedRef.current = sessionId;
+      toast.success("Payment successful");
+    }
+  }, [sessionId]);
 
   async function run() {
+    if (runningRef.current) return;
+    runningRef.current = true;
     setState("checking"); setMessage("Verifying your payment with Stripe…");
     try {
       if (!sessionId) throw new Error("Missing Stripe session. If you paid, open the order from My Orders — it will sync automatically.");
       const r = await verifyPayment(sessionId);
-      if (r.paid) { setState("paid"); setOrder(r.data?.order); setMessage("Payment verified. Your order is confirmed and the seller can see it now."); toast.success("Payment successful"); return; }
+      if (r.paid) { markPaid(r.data?.order, "Payment verified. Your order is confirmed and the seller can see it now."); return; }
       // Not paid yet (or incomplete): keep polling status a few times, never assume.
       setState("pending"); setMessage("Stripe hasn't confirmed this payment as paid yet. We'll keep checking…");
     } catch (e) {
@@ -30,14 +42,22 @@ function SuccessInner() {
       if (orderId) {
         try {
           const s = await syncPaymentStatus(orderId);
-          if (s.paid) { setState("paid"); setOrder(s.data); setMessage("Payment verified. Your order is confirmed."); return; }
+          if (s.paid) { markPaid(s.data, "Payment verified. Your order is confirmed."); return; }
         } catch {}
       }
       setState("failed");
+    } finally {
+      runningRef.current = false;
     }
   }
 
-  useEffect(() => { run(); /* eslint-disable-next-line */ }, []);
+  useEffect(() => {
+    const key = sessionId || orderId || "session";
+    if (startedRef.current === key) return;
+    startedRef.current = key;
+    run();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   useEffect(() => {
     if (state !== "pending") return;
     const t = setInterval(async () => {
@@ -45,11 +65,11 @@ function SuccessInner() {
       if (tries.current > 6) { clearInterval(t); setMessage("Still pending with Stripe. Your order stays unpaid until Stripe confirms — check My Orders later, it syncs automatically."); return; }
       try {
         const s = orderId ? await syncPaymentStatus(orderId) : null;
-        if (s?.paid) { clearInterval(t); setState("paid"); setOrder(s.data); setMessage("Payment verified. Your order is confirmed."); }
+        if (s?.paid) { clearInterval(t); markPaid(s.data, "Payment verified. Your order is confirmed."); }
       } catch {}
     }, 3000);
     return () => clearInterval(t);
-  }, [state, orderId]);
+  }, [state, orderId, markPaid]);
 
   return (
     <div className="mx-auto max-w-xl px-4 py-16 text-center">

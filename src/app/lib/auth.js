@@ -19,7 +19,7 @@ export const auth = betterAuth({
     additionalFields: {
       // SECURITY: role is server-controlled. Clients may ask to Buy or Sell
       // at registration; the Sell flow then creates a seller application via
-      // the backend, which sets role=seller + sellerStatus=pending.
+      // the backend, which sets sellerStatus=pending (role becomes "seller" only on approval).
       role: { type: ["user", "seller", "admin"], required: false, defaultValue: "user", input: false },
       sellerStatus: { type: ["none", "pending", "approved", "rejected"], required: false, defaultValue: "none", input: false },
       phone: additional("string"),

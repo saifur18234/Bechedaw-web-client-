@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Star, Download, Truck, CheckCircle2, Loader2, Printer } from "lucide-react";
 import toast from "react-hot-toast";
 import { api, formatBDT } from "../../../../lib/api";
+import { authClient } from "../../../../lib/auth-client";
 import { retryCheckout } from "../../../../lib/payment";
 import { PageHeader, StatusBadge, btnPrimary, btnGhost, inputCls, labelCls } from "../../../../components/shared";
 
@@ -14,6 +15,7 @@ const TIMELINE = ["pending", "confirmed", "shipped", "delivered"];
 export default function OrderDetailPage({ params }) {
   const { id } = use(params);
   const router = useRouter();
+  const { data: session } = authClient.useSession();
   const [order, setOrder] = useState(null);
   const [error, setError] = useState("");
   const [rating, setRating] = useState(5);
@@ -64,6 +66,9 @@ export default function OrderDetailPage({ params }) {
   if (!order) return <div className="h-64 animate-pulse rounded-2xl bg-stone-200" />;
 
   const stage = TIMELINE.indexOf(order.status);
+  // Only the buyer who owns this order may pay for it — sellers/admins viewing
+  // a received order never see payment initiation (backend enforces this too).
+  const isBuyer = !!session?.user && String(session.user.id) === String(order.buyer?.id || order.buyerId);
   return (
     <div>
       <PageHeader title="Order Details" subtitle={`Order #${order.id.slice(0, 8)} · placed ${new Date(order.createdAt).toLocaleString()}`}>
@@ -128,7 +133,7 @@ export default function OrderDetailPage({ params }) {
           <h2 className="font-display font-bold">Actions</h2>
           {order.paymentStatus !== "paid" && !["cancelled", "refunded"].includes(order.status) && (
             <>
-              <button onClick={pay} disabled={busy} className={`${btnPrimary} w-full`}>Pay now with Stripe</button>
+              {isBuyer && <button onClick={pay} disabled={busy} className={`${btnPrimary} w-full`}>Pay now with Stripe</button>}
               <button onClick={sync} disabled={busy} className={`${btnGhost} w-full`}><RefreshIcon /> Check payment status</button>
             </>
           )}

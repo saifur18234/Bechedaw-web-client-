@@ -1,5 +1,5 @@
 "use client";
-import { use, useEffect, useState } from "react";
+import { use, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { MapPin, Eye, Heart, ShieldCheck, Star, ShoppingBag, BadgeCheck, Loader2 } from "lucide-react";
@@ -19,6 +19,7 @@ export default function ListingDetailPage({ params }) {
   const [error, setError] = useState("");
   const [wishlisted, setWishlisted] = useState(false);
   const [buying, setBuying] = useState(false);
+  const buyingRef = useRef(false); // synchronous guard against rapid double-clicks
   const [address, setAddress] = useState({ name: "", phone: "", address: "", note: "" });
 
   useEffect(() => {
@@ -42,12 +43,14 @@ export default function ListingDetailPage({ params }) {
   async function buyNow() {
     if (!user) { toast.error("Login to buy this item"); router.push(`/login?callbackUrl=${encodeURIComponent(`/listings/${id}`)}`); return; }
     if (!address.address.trim() || !address.phone.trim()) { toast.error("Please add a delivery phone and address first"); return; }
+    if (buyingRef.current) return;
+    buyingRef.current = true;
     setBuying(true);
     try {
       // Price is derived on the server from this listing — never sent from here.
       const r = await createCheckout(id, address);
       window.location.href = r.url;
-    } catch (e) { toast.error(e.message); setBuying(false); }
+    } catch (e) { toast.error(e.message); buyingRef.current = false; setBuying(false); }
   }
 
   if (error) return <div className="mx-auto max-w-3xl px-4 py-16 text-center"><h1 className="font-display text-2xl font-bold">Listing unavailable</h1><p className="mt-2 text-sm text-stone-500">{error}</p><Link href="/listings" className={`${btnPrimary} mt-5`}>Browse listings</Link></div>;

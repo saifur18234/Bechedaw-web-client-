@@ -27,7 +27,7 @@ function RegisterInner() {
     if (error) { setError(error.message || "Registration failed"); setBusy(false); return; }
     clearTokenCache();
     if (intent === "sell") {
-      // Creates the seller application (role=seller, sellerStatus=pending) via backend.
+      // Creates the seller application (sellerStatus=pending; role stays "user") via backend.
       try {
         await api.post("/api/seller-applications", {
           businessName: f.businessName?.value || `${name}'s shop`,
@@ -38,7 +38,8 @@ function RegisterInner() {
       } catch (err) {
         toast.success("Account created. You can finish your seller application from Become a Seller.");
       }
-      router.replace("/dashboard/seller"); router.refresh();
+      // Still a buyer while pending — land on the buyer Application Status page.
+      router.replace("/dashboard/user/application-status"); router.refresh();
     } else {
       toast.success("Account created — happy buying!");
       router.replace("/"); router.refresh();
