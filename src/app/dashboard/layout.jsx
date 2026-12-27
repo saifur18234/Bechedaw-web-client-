@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  LayoutDashboard, Package, Heart, Star, User, Store, List, PlusCircle, ShoppingBag, Tag, Users, ShieldCheck, CreditCard, FolderTree, Bell, ArrowLeft, Loader2, Clock,
+  LayoutDashboard, Package, Heart, Star, User, Store, List, PlusCircle, Tag, Users, ShieldCheck, CreditCard, FolderTree, Bell, ArrowLeft, Loader2, Clock,
 } from "lucide-react";
 import { authClient } from "../lib/auth-client";
 import { api } from "../lib/api";
@@ -23,7 +23,6 @@ const MENUS = {
     { href: "/dashboard/seller/listings", label: "My Listings", icon: List },
     { href: "/dashboard/seller/listings/create", label: "Create Listing", icon: PlusCircle },
     { href: "/dashboard/seller/sales", label: "My Sales", icon: Tag },
-    { href: "/dashboard/seller/purchases", label: "My Purchases", icon: ShoppingBag },
     { href: "/dashboard/seller/profile", label: "Profile Settings", icon: User },
   ],
   admin: [
@@ -69,12 +68,20 @@ export default function DashboardLayout({ children }) {
   }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const effRole = me?.role || user?.role;
 
+  // Genuine cross-section exceptions inside /dashboard/user/*: the shared
+  // order-details page (seller/admin viewers) and admin's own profile page.
+  const isOrderDetail = /^\/dashboard\/user\/orders\/[^/]+$/.test(pathname || "");
+  const isUserProfile = pathname === "/dashboard/user/profile";
+  const userSectionAllowed = effRole === "user" || isOrderDetail || (effRole === "admin" && isUserProfile);
+
   useEffect(() => {
     if (isPending || !user || !meResolved) return;
     if (section === "admin" && effRole !== "admin") router.replace("/unauthorized");
     if (section === "seller" && effRole !== "seller")
       router.replace(effRole === "admin" ? "/dashboard/admin" : "/dashboard/user");
-  }, [isPending, user, meResolved, effRole, section, router]);
+    if (section === "user" && !userSectionAllowed)
+      router.replace(effRole === "admin" ? "/dashboard/admin" : "/dashboard/seller");
+  }, [isPending, user, meResolved, effRole, section, router, userSectionAllowed]);
 
   if (isPending || !user) {
     return <div className="mx-auto max-w-7xl px-4 py-16"><div className="flex items-center gap-3 text-stone-500"><Loader2 className="h-5 w-5 animate-spin" /> Loading your dashboard…</div><div className="mt-6 grid gap-4 sm:grid-cols-3">{[1, 2, 3].map((i) => <div key={i} className="h-28 animate-pulse rounded-2xl bg-stone-200" />)}</div></div>;
@@ -82,6 +89,7 @@ export default function DashboardLayout({ children }) {
   // Role mismatch → redirect running; avoid flashing the wrong dashboard.
   if (section === "admin" && effRole !== "admin") return null;
   if (section === "seller" && effRole !== "seller") return null;
+  if (section === "user" && effRole && !userSectionAllowed) return null;
 
   // Original behaviour restored: the menu follows the URL section; the DB
   // role only decides cross-section redirects above (and the fallback here).

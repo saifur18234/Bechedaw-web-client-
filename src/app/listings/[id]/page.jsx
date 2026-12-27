@@ -26,9 +26,13 @@ export default function ListingDetailPage({ params }) {
     api.get(`/api/listings/${id}`, { auth: false }).then((r) => setListing(r.data)).catch((e) => setError(e.message));
     api.get(`/api/reviews/listing/${id}`, { auth: false }).then((r) => setReviews(r.data || [])).catch(() => {});
   }, [id]);
+  // Purchase is buyer-only; DB-derived role from /api/users/me wins over session.
+  const [dbRole, setDbRole] = useState(null);
+  const sessionRole = user?.role === "admin" ? "admin" : user?.role === "seller" && user?.sellerStatus === "approved" ? "seller" : "user";
+  const accountRole = dbRole || (user ? sessionRole : "user");
   useEffect(() => {
     if (!user) return;
-    api.get("/api/users/me").then((r) => setWishlisted((r.data?.wishlist || []).includes(id))).catch(() => {});
+    api.get("/api/users/me").then((r) => { setWishlisted((r.data?.wishlist || []).includes(id)); if (r.data?.role) setDbRole(r.data.role); }).catch(() => {});
   }, [user, id]);
 
   async function toggleWishlist() {
@@ -42,6 +46,7 @@ export default function ListingDetailPage({ params }) {
 
   async function buyNow() {
     if (!user) { toast.error("Login to buy this item"); router.push(`/login?callbackUrl=${encodeURIComponent(`/listings/${id}`)}`); return; }
+    if (accountRole !== "user") { toast.error("Only buyers can purchase products"); return; }
     if (!address.address.trim() || !address.phone.trim()) { toast.error("Please add a delivery phone and address first"); return; }
     if (buyingRef.current) return;
     buyingRef.current = true;
@@ -112,7 +117,11 @@ export default function ListingDetailPage({ params }) {
               <BadgeCheck className="h-4 w-4 text-brand" /> Sold by <span className="font-semibold text-stone-900">{listing.seller.name}</span> · verified seller
             </p>
           )}
-          {!isOwner ? (
+          {!isOwner && accountRole !== "user" ? (
+            <div className="mt-6 rounded-xl bg-stone-50 p-4 text-sm text-stone-600">
+              Only buyers can purchase products. {accountRole === "admin" ? "Admins manage the marketplace instead of buying." : "Sellers sell from their seller dashboard."}
+            </div>
+          ) : !isOwner ? (
             <div className="mt-6 space-y-3">
               <div>
                 <label className={labelCls}>Delivery name</label>

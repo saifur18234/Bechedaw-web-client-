@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Tag, Menu, X, ChevronDown, Search, LogOut, LayoutDashboard, Package, Heart, Settings, Store, List, Tags, ShoppingBag } from "lucide-react";
+import { Tag, Menu, X, ChevronDown, Search, LogOut, LayoutDashboard, Package, Heart, Settings, Store, List, Tags, PlusCircle, Star, Clock } from "lucide-react";
 import { authClient } from "../lib/auth-client";
 import { api, clearTokenCache } from "../lib/api";
 import toast from "react-hot-toast";
@@ -78,12 +78,12 @@ export default function Navbar() {
       { icon: Settings, label: "Profile Settings", href: "/dashboard/user/profile" },
     ];
   } else if (isApprovedSeller) {
+    // Sell-only menu: no buyer items (Wishlist/My Purchases/My Orders).
     menuItems = [
       { icon: LayoutDashboard, label: "Seller Dashboard", href: "/dashboard/seller" },
       { icon: List, label: "My Listings", href: "/dashboard/seller/listings" },
+      { icon: PlusCircle, label: "Create Listing", href: "/dashboard/seller/listings/create" },
       { icon: Tags, label: "My Sales", href: "/dashboard/seller/sales" },
-      { icon: ShoppingBag, label: "My Purchases", href: "/dashboard/seller/purchases" },
-      { icon: Heart, label: "Wishlist", href: "/dashboard/user/wishlist" },
       { icon: Settings, label: "Profile Settings", href: "/dashboard/seller/profile" },
     ];
   } else {
@@ -91,6 +91,8 @@ export default function Navbar() {
       { icon: LayoutDashboard, label: "Buyer Dashboard", href: "/dashboard/user" },
       { icon: Package, label: "My Orders", href: "/dashboard/user/orders" },
       { icon: Heart, label: "Wishlist", href: "/dashboard/user/wishlist" },
+      { icon: Star, label: "My Reviews", href: "/dashboard/user/reviews" },
+      { icon: Clock, label: "Application Status", href: "/dashboard/user/application-status" },
       { icon: Store, label: "Become a Seller", href: "/become-a-seller" },
       { icon: Settings, label: "Profile Settings", href: "/dashboard/user/profile" },
     ];
