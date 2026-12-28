@@ -48,11 +48,12 @@ function UsersInner() {
                 <tr key={u.id} className="border-b border-stone-50 last:border-0">
                   <td className="px-4 py-3"><p className="font-semibold">{u.name}</p><p className="text-xs text-stone-400">{u.email}</p></td>
                   <td className="px-4 py-3 capitalize">{u.role}</td>
-                  <td className="px-4 py-3">{u.role === "seller" ? <StatusBadge value={u.sellerStatus} /> : "—"}</td>
+                  <td className="px-4 py-3">{u.sellerStatus && u.sellerStatus !== "none" ? <StatusBadge value={u.sellerStatus} /> : "—"}</td>
                   <td className="px-4 py-3">{u.isBanned ? <span className="font-semibold text-red-600">Banned</span> : <span className="text-emerald-600 font-medium">Active</span>}</td>
                   <td className="px-4 py-3">
                     <div className="flex justify-end gap-1.5">
-                      {u.role === "user" && <button onClick={() => patch(u.id, { role: "seller", sellerStatus: "approved" }, "Promoted to approved seller")} className="rounded-lg border border-stone-200 px-2.5 py-1.5 text-xs font-semibold hover:border-brand hover:text-brand">Make seller</button>}
+                      {u.role === "user" && !u.isBanned && u.sellerStatus !== "pending" && <button onClick={() => patch(u.id, { role: "seller", sellerStatus: "approved" }, "Promoted to approved seller")} className="rounded-lg border border-stone-200 px-2.5 py-1.5 text-xs font-semibold hover:border-brand hover:text-brand">Make seller</button>}
+                      {u.role === "user" && u.sellerStatus === "pending" && <span className="px-2 text-xs text-stone-400">Review application in Manage Sellers</span>}
                       {u.isBanned
                         ? <button onClick={() => patch(u.id, { isBanned: false }, "User unbanned")} className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"><CheckCircle2 className="h-3.5 w-3.5" /> Unban</button>
                         : <button disabled={u.role === "admin"} onClick={() => patch(u.id, { isBanned: true }, "User banned")} className="inline-flex items-center gap-1 rounded-lg bg-red-50 px-2.5 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-100 disabled:opacity-40"><Ban className="h-3.5 w-3.5" /> Ban</button>}
