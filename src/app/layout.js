@@ -17,6 +17,7 @@ export default function RootLayout({ children }) {
   return (
     <html lang="en" suppressHydrationWarning className={`${geistSans.variable} ${bricolage.variable} h-full`}>
       <body className="flex min-h-full flex-col bg-paper font-sans text-stone-900 antialiased" suppressHydrationWarning>
+        <script dangerouslySetInnerHTML={{ __html: "try{var t=localStorage.getItem('bechedaw-theme');if(t==='dark'||(!t&&window.matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark')}catch(e){}" }} />
         <Navbar />
         <main className="flex-1">{children}</main>
         <Footer />

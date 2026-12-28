@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Tag, Menu, X, ChevronDown, Search, LogOut, LayoutDashboard, Package, Heart, Settings, Store, List, Tags, PlusCircle, Star, Clock } from "lucide-react";
+import { Tag, Menu, X, ChevronDown, Search, LogOut, LayoutDashboard, Package, Heart, Settings, Store, List, Tags, PlusCircle, Star, Clock, Sun, Moon } from "lucide-react";
 import { authClient } from "../lib/auth-client";
 import { api, clearTokenCache } from "../lib/api";
 import toast from "react-hot-toast";
@@ -47,6 +47,17 @@ export default function Navbar() {
   const [imgErr, setImgErr] = useState(false);
 
   useEffect(() => { setImgErr(false); }, [user?.image]);
+
+  // Light/dark theme: class on <html> (set pre-paint by layout script),
+  // persisted in localStorage; defaults to system preference.
+  const [dark, setDark] = useState(false);
+  useEffect(() => { setDark(document.documentElement.classList.contains("dark")); }, []);
+  function toggleTheme() {
+    const next = !dark;
+    setDark(next);
+    document.documentElement.classList.toggle("dark", next);
+    try { localStorage.setItem("bechedaw-theme", next ? "dark" : "light"); } catch {}
+  }
   const logout = async () => {
     clearTokenCache();
     await authClient.signOut();
@@ -116,6 +127,9 @@ export default function Navbar() {
         </form>
 
         <div className="ml-auto flex items-center gap-2 md:ml-0">
+          <button onClick={toggleTheme} aria-label={dark ? "Switch to light theme" : "Switch to dark theme"} title={dark ? "Light theme" : "Dark theme"} className="grid h-9 w-9 place-items-center rounded-full border border-stone-200 bg-white text-stone-600 transition hover:border-brand/40 hover:text-brand">
+            {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+          </button>
           {isPending ? <div className="h-9 w-24 animate-pulse rounded-lg bg-stone-200" /> : user ? (
             <div className="relative" ref={profileRef}>
               <button onClick={() => setProfileOpen(!profileOpen)} className="flex items-center gap-2 rounded-full border border-stone-200 bg-white py-1.5 pl-1.5 pr-2.5 transition hover:border-brand/40" aria-expanded={profileOpen} aria-haspopup="menu">
@@ -130,15 +144,15 @@ export default function Navbar() {
                   <div className="border-b border-stone-100 px-4 py-3">
                     <p className="truncate text-sm font-semibold text-stone-900">{user.name}</p>
                     <p className="truncate text-xs text-stone-500">{user.email}</p>
-                    <span className={`mt-1.5 inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold capitalize ${user.sellerStatus === "approved" ? "bg-emerald-100 text-emerald-800" : user.sellerStatus === "pending" ? "bg-blue-100 text-blue-800" : user.sellerStatus === "rejected" ? "bg-red-100 text-red-800" : "bg-brand/10 text-brand-dark"}`}>{user.role}{user.sellerStatus && user.sellerStatus !== "none" ? ` · ${user.sellerStatus}` : ""}</span>
+                    <span className={`mt-1.5 inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold capitalize ${effStatus === "approved" ? "bg-emerald-100 text-emerald-800" : effStatus === "pending" ? "bg-blue-100 text-blue-800" : effStatus === "rejected" ? "bg-red-100 text-red-800" : "bg-brand/10 text-brand-dark"}`}>{effRole === "seller" || effStatus === "pending" ? "seller" : effRole}{effStatus && effStatus !== "none" ? ` · ${effStatus}` : ""}</span>
                   </div>
                   <div className="p-1.5">
                     {menuItems.map((m) => (
-                      <Link key={m.label} href={m.href} onClick={() => setProfileOpen(false)} className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-stone-700 hover:bg-stone-50">
+                      <Link key={m.label} href={m.href} onClick={() => setProfileOpen(false)} className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-stone-700 hover:bg-stone-50 focus-visible:bg-stone-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/50">
                         <m.icon className="h-4 w-4 text-stone-400" />{m.label}
                       </Link>
                     ))}
-                    <button onClick={() => { setProfileOpen(false); logout(); }} className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50">
+                    <button onClick={() => { setProfileOpen(false); logout(); }} className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50 focus-visible:bg-stone-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/50">
                       <LogOut className="h-4 w-4" />Logout
                     </button>
                   </div>
