@@ -67,6 +67,11 @@ function SellersInner() {
                 <p className="font-display font-bold">{a.businessName} <StatusBadge value={a.status} /></p>
                 <p className="text-xs text-stone-400">{new Date(a.createdAt).toLocaleString()}</p>
               </div>
+              <div className="mt-3 rounded-lg bg-stone-50 px-3 py-2.5 text-sm">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-stone-400">Applicant Information</p>
+                <p className="mt-1"><span className="text-stone-500">Applicant Name:</span> <span className="font-medium text-stone-800">{a.applicant?.name || "Unknown applicant"}</span></p>
+                <p><span className="text-stone-500">Applicant Email:</span> <span className="break-all font-medium text-stone-800">{a.applicant?.email || "—"}</span></p>
+              </div>
               <p className="mt-2 text-sm text-stone-600">{a.businessDescription}</p>
               {a.nidOrDocument && <p className="mt-1 text-sm">NID/document: <a href={a.nidOrDocument} target="_blank" rel="noreferrer" className="break-all font-medium text-brand hover:underline">{a.nidOrDocument}</a></p>}
               {a.status === "pending" && (
