@@ -22,7 +22,13 @@ export default function ListingDetailPage({ params }) {
   const buyingRef = useRef(false); // synchronous guard against rapid double-clicks
   const [address, setAddress] = useState({ name: "", phone: "", address: "", note: "" });
 
+  // The backend increments views on GET /api/listings/:id; guard the mount
+  // fetch so React StrictMode's double-effect (dev) can't double-count a
+  // single visit. A genuine later visit remounts with a fresh ref.
+  const viewCountedRef = useRef(null);
   useEffect(() => {
+    if (viewCountedRef.current === id) return;
+    viewCountedRef.current = id;
     api.get(`/api/listings/${id}`, { auth: false }).then((r) => setListing(r.data)).catch((e) => setError(e.message));
     api.get(`/api/reviews/listing/${id}`, { auth: false }).then((r) => setReviews(r.data || [])).catch(() => {});
   }, [id]);
