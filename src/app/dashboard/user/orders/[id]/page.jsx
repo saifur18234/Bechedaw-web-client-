@@ -8,6 +8,7 @@ import toast from "react-hot-toast";
 import { api, formatBDT } from "../../../../lib/api";
 import { authClient } from "../../../../lib/auth-client";
 import { retryCheckout } from "../../../../lib/payment";
+import { buildReceiptPdf } from "../../../../lib/receiptPdf";
 import { PageHeader, StatusBadge, btnPrimary, btnGhost, inputCls, labelCls } from "../../../../components/shared";
 
 const TIMELINE = ["pending", "confirmed", "shipped", "delivered"];
@@ -56,23 +57,27 @@ export default function OrderDetailPage({ params }) {
     catch (e) { toast.error(e.message); setBusy(false); }
   }
   function downloadReceipt() {
-    const text = `Bechedaw.com Receipt\n----------------------\nOrder: ${order.id}\nItem: ${order.listingTitle}\nAmount: ${formatBDT(order.amount)}\nPayment: ${order.paymentStatus}\nStatus: ${order.status}\nTransaction: ${order.transactionId || "-"}\nDate: ${new Date(order.createdAt).toLocaleString()}\nBuyer: ${order.buyer?.email || ""}\nSeller: ${order.seller?.email || ""}\nShipping: ${JSON.stringify(order.shippingAddress || {})}`;
+    if (!isBuyer) return; // receipts contain buyer/seller details — buyer only
+    const pdf = buildReceiptPdf(order);
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
-    a.download = `bechedaw-receipt-${order.id.slice(0, 8)}.txt`; a.click();
+    a.href = URL.createObjectURL(new Blob([pdf], { type: "application/pdf" }));
+    a.download = `bechedaw-receipt-${order.id.slice(0, 8)}.pdf`; a.click();
+    URL.revokeObjectURL(a.href);
   }
 
-  if (error) return <p className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error} <button className="font-semibold underline" onClick={() => router.push("/dashboard/user/orders")}>Back to orders</button></p>;
+  if (error) return <p className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error} <button className="font-semibold underline" onClick={() => router.push(session?.user?.role === "admin" ? "/dashboard/admin/orders" : session?.user?.role === "seller" ? "/dashboard/seller/sales" : "/dashboard/user/orders")}>Back to orders</button></p>;
   if (!order) return <div className="h-64 animate-pulse rounded-2xl bg-stone-200" />;
 
   const stage = TIMELINE.indexOf(order.status);
   // Only the buyer who owns this order may pay for it — sellers/admins viewing
   // a received order never see payment initiation (backend enforces this too).
   const isBuyer = !!session?.user && String(session.user.id) === String(order.buyer?.id || order.buyerId);
+  // Back link stays in the viewer's own dashboard context.
+  const backHref = session?.user?.role === "admin" ? "/dashboard/admin/orders" : session?.user?.role === "seller" ? "/dashboard/seller/sales" : "/dashboard/user/orders";
   return (
     <div>
       <PageHeader title="Order Details" subtitle={`Order #${order.id.slice(0, 8)} · placed ${new Date(order.createdAt).toLocaleString()}`}>
-        <Link href="/dashboard/user/orders" className={btnGhost}>All orders</Link>
+        <Link href={backHref} className={btnGhost}>All orders</Link>
       </PageHeader>
 
       <div className="grid gap-6 lg:grid-cols-[1.5fr_1fr]">
@@ -112,7 +117,7 @@ export default function OrderDetailPage({ params }) {
             {["cancelled", "refunded"].includes(order.status) && <p className="mt-3 text-sm text-stone-500">This order is {order.status} and can no longer progress.</p>}
           </div>
 
-          {order.status === "delivered" && !hasReview && (
+          {order.status === "delivered" && !hasReview && isBuyer && (
             <form onSubmit={submitReview} className="rounded-2xl border border-stone-200 bg-white p-5">
               <h2 className="font-display font-bold">Leave a review</h2>
               <div className="mt-3 flex gap-1">
@@ -137,12 +142,12 @@ export default function OrderDetailPage({ params }) {
               <button onClick={sync} disabled={busy} className={`${btnGhost} w-full`}><RefreshIcon /> Check payment status</button>
             </>
           )}
-          {order.status === "shipped" && (
+          {order.status === "shipped" && isBuyer && (
             <button onClick={() => act("delivered", "Marked as delivered — you can now leave a review")} disabled={busy} className={`${btnPrimary} w-full`}><Truck className="h-4 w-4" /> Mark as Delivered</button>
           )}
           {order.paymentStatus === "paid" && (
             <>
-              <button onClick={downloadReceipt} className={`${btnGhost} w-full`}><Download className="h-4 w-4" /> Download receipt</button>
+              {isBuyer && <button onClick={downloadReceipt} className={`${btnGhost} w-full`}><Download className="h-4 w-4" /> Download receipt</button>}
               <button onClick={() => window.print()} className={`${btnGhost} w-full`}><Printer className="h-4 w-4" /> Print order</button>
             </>
           )}
