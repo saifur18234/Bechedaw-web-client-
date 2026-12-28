@@ -2,9 +2,14 @@
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { Bot, Send, X, Loader2 } from "lucide-react";
-import { api, formatBDT } from "../lib/api";
+import { api, formatBDT, clearTokenCache } from "../lib/api";
+import { authClient } from "../lib/auth-client";
+import toast from "react-hot-toast";
 
 export default function AiAssistant() {
+  // Authenticated-only: hidden while the session loads and for logged-out
+  // visitors (backend also enforces this with a 401).
+  const { data: session, isPending } = authClient.useSession();
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
@@ -18,17 +23,30 @@ export default function AiAssistant() {
     const text = input.trim();
     if (!text || busy) return;
     setInput(""); setBusy(true);
+    // Recent conversation (text only, no listing cards) so the backend can
+    // resolve follow-ups like "which one is cheapest?".
+    const history = msgs.slice(-8).map((m) => ({ role: m.role === "user" ? "user" : "assistant", text: m.text }));
     setMsgs((m) => [...m, { role: "user", text }]);
     try {
-      const res = await api.post("/api/ai/chat", { message: text }, { auth: true }).catch(async () => api.post("/api/ai/chat", { message: text }, { auth: false }));
+      const body = { message: text, history };
+      const res = await api.post("/api/ai/chat", body, { auth: true });
       setMsgs((m) => [...m, { role: "bot", text: res.data?.reply || "No reply.", listings: res.data?.listings || [] }]);
-    } catch {
-      setMsgs((m) => [...m, { role: "bot", text: "Sorry — the assistant is busy right now. You can browse listings with filters in the meantime." }]);
+    } catch (e) {
+      if (e?.status === 401) {
+        // Session expired: stop interacting and guide the user to sign in.
+        clearTokenCache();
+        setOpen(false);
+        toast.error("Your session has expired. Please sign in again to use the assistant.");
+      } else {
+        setMsgs((m) => [...m, { role: "bot", text: "Sorry — the assistant is busy right now. You can browse listings with filters in the meantime." }]);
+      }
     } finally {
       setBusy(false);
       setTimeout(() => endRef.current?.scrollIntoView({ behavior: "smooth" }), 50);
     }
   }
+
+  if (isPending || !session?.user) return null;
 
   return (
     <>
@@ -41,7 +59,7 @@ export default function AiAssistant() {
             <span className="grid h-9 w-9 place-items-center rounded-full bg-white/15"><Bot className="h-5 w-5" /></span>
             <div>
               <p className="font-display text-sm font-bold">Bechedaw Assistant</p>
-              <p className="text-xs text-emerald-100">Searches real approved listings</p>
+              <p className="text-xs text-emerald-100">Help with products, buying & selling</p>
             </div>
           </div>
           <div className="flex-1 space-y-3 overflow-y-auto bg-stone-50 px-3 py-3">
@@ -63,7 +81,7 @@ export default function AiAssistant() {
                 </div>
               </div>
             ))}
-            {busy && <div className="flex items-center gap-2 text-xs text-stone-500"><Loader2 className="h-4 w-4 animate-spin" /> Searching listings…</div>}
+            {busy && <div className="flex items-center gap-2 text-xs text-stone-500"><Loader2 className="h-4 w-4 animate-spin" /> Thinking…</div>}
             <div ref={endRef} />
           </div>
           <form onSubmit={send} className="flex items-center gap-2 border-t border-stone-200 px-3 py-3">
