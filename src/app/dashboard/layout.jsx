@@ -184,7 +184,9 @@ export default function DashboardLayout({ children }) {
     userSectionAllowed,
   ]);
 
-  if (isPending || !user) {
+  // Also wait for the DB-authoritative role (/api/users/me) so a stale
+  // session-cookie role can never flash the wrong dashboard before redirect.
+  if (isPending || !user || !meResolved) {
     return (
       <div className="mx-auto max-w-7xl px-4 py-16">
         <div className="flex items-center gap-3 text-stone-500">
