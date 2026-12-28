@@ -1,12 +1,12 @@
 /* eslint-disable react-hooks/set-state-in-effect -- data fetching on mount sets loading/data state */
 "use client";
-import { Suspense, useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { CheckCircle2, XCircle } from "lucide-react";
 import toast from "react-hot-toast";
 import { api } from "../../../lib/api";
-import { PageHeader, StatusBadge, EmptyState } from "../../../components/shared";
+import { PageHeader, StatusBadge, EmptyState, btnPrimary } from "../../../components/shared";
 
 function SellersInner() {
   const params = useSearchParams();
@@ -14,15 +14,24 @@ function SellersInner() {
   const [apps, setApps] = useState(null);
   const [sellers, setSellers] = useState([]);
   const [filter, setFilter] = useState(init);
+  const [loadError, setLoadError] = useState(false);
+  const loadSeq = useRef(0);
 
+  // Decoupled fetches: a seller-users failure must never erase successfully
+  // loaded applications (and vice versa). The sequence guard drops stale
+  // responses so an older tab request cannot overwrite the latest filter.
   const load = useCallback(async () => {
-    try {
-      const [a, u] = await Promise.all([
-        api.get(`/api/seller-applications${filter ? `?status=${filter}` : ""}`),
-        api.get("/api/users?role=seller&limit=100"),
-      ]);
-      setApps(a.data || []); setSellers(u.items || []);
-    } catch { setApps([]); }
+    const seq = ++loadSeq.current;
+    setApps(null);
+    setLoadError(false);
+    const [aRes, uRes] = await Promise.allSettled([
+      api.get(`/api/seller-applications${filter ? `?status=${filter}` : ""}`),
+      api.get("/api/users?role=seller&limit=100"),
+    ]);
+    if (seq !== loadSeq.current) return;
+    if (aRes.status === "fulfilled") setApps(aRes.value.data || []);
+    else { setApps([]); setLoadError(true); }
+    if (uRes.status === "fulfilled") setSellers(uRes.value.items || []);
   }, [filter]);
   useEffect(() => { load(); }, [load]);
 
@@ -45,7 +54,12 @@ function SellersInner() {
       </div>
 
       <h2 className="font-display text-lg font-bold">Seller applications</h2>
-      {apps === null ? <div className="mt-3 h-32 animate-pulse rounded-2xl bg-stone-200" /> : apps.length ? (
+      {apps === null ? <div className="mt-3 h-32 animate-pulse rounded-2xl bg-stone-200" /> : loadError ? (
+        <div className="mt-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+          <p>Couldn&apos;t load seller applications. Please try again.</p>
+          <button onClick={load} className={`${btnPrimary} mt-3`}>Retry</button>
+        </div>
+      ) : apps.length ? (
         <div className="mt-3 space-y-3">
           {apps.map((a) => (
             <div key={a.id} className="rounded-2xl border border-stone-200 bg-white p-5">
