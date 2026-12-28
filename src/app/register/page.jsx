@@ -7,6 +7,7 @@ import toast from "react-hot-toast";
 import { authClient } from "../lib/auth-client";
 import { api, passwordOk, clearTokenCache } from "../lib/api";
 import { inputCls, labelCls, btnPrimary } from "../components/shared";
+import GoogleIcon from "../components/GoogleIcon";
 
 function RegisterInner() {
   const router = useRouter();
@@ -14,13 +15,14 @@ function RegisterInner() {
   const [intent, setIntent] = useState(params.get("intent") === "sell" ? "sell" : "buy");
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [googleBusy, setGoogleBusy] = useState(false);
   const [error, setError] = useState("");
   const [imageUrl, setImageUrl] = useState("");
 
   async function onSubmit(e) {
     e.preventDefault(); setError("");
     const f = e.target;
-    const name = f.name.value.trim(), email = f.email.value.trim(), password = f.password.value;
+    const name = f.name.value.trim(), email = f.email.value.trim().toLowerCase(), password = f.password.value;
     if (!passwordOk(password)) { setError("Password must be at least 6 characters with one uppercase and one lowercase letter."); return; }
     setBusy(true);
     const { error } = await authClient.signUp.email({ name, email, password, image: imageUrl || undefined });
@@ -44,6 +46,12 @@ function RegisterInner() {
       toast.success("Account created — happy buying!");
       router.replace("/"); router.refresh();
     }
+  }
+
+  async function google() {
+    setGoogleBusy(true);
+    // Same BetterAuth Google flow as Login; sell intent lands on buyer Application Status.
+    await authClient.signIn.social({ provider: "google", callbackURL: intent === "sell" ? "/dashboard/user/application-status" : "/" });
   }
 
   return (
@@ -92,6 +100,11 @@ function RegisterInner() {
           {error && <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div>}
           <button disabled={busy} className={`${btnPrimary} w-full`}>{busy && <Loader2 className="h-4 w-4 animate-spin" />} {intent === "sell" ? "Create seller account" : "Create account"}</button>
         </form>
+        <div className="my-5 flex items-center gap-3 text-xs text-stone-400"><span className="h-px flex-1 bg-stone-200" />or<span className="h-px flex-1 bg-stone-200" /></div>
+        <button onClick={google} disabled={googleBusy} className="flex w-full items-center justify-center gap-2.5 rounded-lg border border-stone-300 py-2.5 text-sm font-semibold transition hover:bg-stone-50">
+          <GoogleIcon className="h-4 w-4" />
+          {googleBusy ? "Redirecting…" : "Continue with Google"}
+        </button>
         <p className="mt-6 text-center text-sm text-stone-500">Already have an account? <Link href="/login" className="font-semibold text-brand hover:underline">Login</Link></p>
       </div>
     </div>

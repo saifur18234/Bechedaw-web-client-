@@ -7,6 +7,7 @@ import toast from "react-hot-toast";
 import { authClient } from "../lib/auth-client";
 import { api, dashboardFor, clearTokenCache } from "../lib/api";
 import { inputCls, labelCls, btnPrimary } from "../components/shared";
+import GoogleIcon from "../components/GoogleIcon";
 
 function LoginInner() {
   const router = useRouter();
@@ -20,7 +21,7 @@ function LoginInner() {
   async function onSubmit(e) {
     e.preventDefault(); setBusy(true); setError("");
     const f = e.target;
-    const { error } = await authClient.signIn.email({ email: f.email.value.trim(), password: f.password.value });
+    const { error } = await authClient.signIn.email({ email: f.email.value.trim().toLowerCase(), password: f.password.value });
     if (error) { setError(error.message || "Login failed"); setBusy(false); return; }
     clearTokenCache();
     let dest = callbackUrl || "/";
@@ -57,7 +58,7 @@ function LoginInner() {
         </form>
         <div className="my-5 flex items-center gap-3 text-xs text-stone-400"><span className="h-px flex-1 bg-stone-200" />or<span className="h-px flex-1 bg-stone-200" /></div>
         <button onClick={google} disabled={googleBusy} className="flex w-full items-center justify-center gap-2.5 rounded-lg border border-stone-300 py-2.5 text-sm font-semibold transition hover:bg-stone-50">
-          <svg className="h-4 w-4" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-.91 2.3-1.97 2.72.12.26.19.58.19.95 0 .82-.36 1.51-.98 1.93-.63.4-1.4.62-2.32.62-2.77 0-5.06-2.3-5.06-5.12 0-2.82 2.29-5.13 5.06-5.13 1.28 0 2.43.46 3.35 1.36l1.48-1.44C20.9 4.55 18.93 3.5 16.5 3.5 11.9 3.5 8.08 7.3 8.08 11.9c0 4.6 3.82 8.4 8.42 8.4 4.78 0 7.87-3.27 7.87-7.9 0-.53-.06-1.04-.18-1.52Z" transform="scale(0.85) translate(1.8 1.8)"/></svg>
+          <GoogleIcon className="h-4 w-4" />
           {googleBusy ? "Redirecting…" : "Continue with Google"}
         </button>
         <p className="mt-6 text-center text-sm text-stone-500">No account? <Link href="/register" className="font-semibold text-brand hover:underline">Create one</Link></p>
