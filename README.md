@@ -167,5 +167,5 @@ frontend running). Development only — never use in production:
 
 ## Live URLs
 
-- Frontend: *placeholder — add deployed URL*
-- Backend: *placeholder — add deployed URL*
+- Live Website: https://bechedaw-client-wine.vercel.app
+- Backend API: https://bechedaw-server-woad.vercel.app
