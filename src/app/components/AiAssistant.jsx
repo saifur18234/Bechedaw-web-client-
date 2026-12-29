@@ -18,9 +18,11 @@ export default function AiAssistant() {
   ]);
   const endRef = useRef(null);
 
-  async function send(e) {
-    e.preventDefault();
-    const text = input.trim();
+  const QUICK_PROMPTS = ["How does payment work?", "How can I become a seller?", "How can I track my order?"];
+
+  async function send(e, preset) {
+    e?.preventDefault();
+    const text = (preset ?? input).trim();
     if (!text || busy) return;
     setInput(""); setBusy(true);
     // Recent conversation (text only, no listing cards) so the backend can
@@ -38,7 +40,7 @@ export default function AiAssistant() {
         setOpen(false);
         toast.error("Your session has expired. Please sign in again to use the assistant.");
       } else {
-        setMsgs((m) => [...m, { role: "bot", text: "Sorry — the assistant is busy right now. You can browse listings with filters in the meantime." }]);
+        setMsgs((m) => [...m, { role: "bot", text: "Sorry — the assistant is busy right now. You can browse listings with filters in the meantime.", retryText: text }]);
       }
     } finally {
       setBusy(false);
@@ -83,11 +85,23 @@ export default function AiAssistant() {
                       ))}
                     </div>
                   )}
+                  {m.retryText && !busy && (
+                    <button onClick={() => send(null, m.retryText)} className="mt-2 block rounded-full border border-brand px-3 py-1 text-xs font-semibold text-brand-dark hover:bg-brand hover:text-white">
+                      Retry
+                    </button>
+                  )}
                 </div>
               </div>
             ))}
             {busy && <div className="flex items-center gap-2 text-xs text-stone-500"><Loader2 className="h-4 w-4 animate-spin" /> Thinking…</div>}
             <div ref={endRef} />
+          </div>
+          <div className="flex flex-wrap gap-1.5 border-t border-stone-200 bg-white px-3 pt-2.5">
+            {QUICK_PROMPTS.map((q) => (
+              <button key={q} disabled={busy} onClick={() => send(null, q)} className="rounded-full border border-stone-300 px-2.5 py-1 text-[11px] font-medium text-stone-700 hover:border-brand hover:text-brand-dark disabled:opacity-50">
+                {q}
+              </button>
+            ))}
           </div>
           <form onSubmit={send} className="flex items-center gap-2 border-t border-stone-200 px-3 py-3">
             <input value={input} onChange={(e) => setInput(e.target.value)} placeholder="I need a used laptop under 40000…" className="flex-1 rounded-full border border-stone-300 px-4 py-2.5 text-sm outline-none focus:border-brand" />
