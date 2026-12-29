@@ -62,9 +62,11 @@ function LoginInner() {
           {googleBusy ? "Redirecting…" : "Continue with Google"}
         </button>
         <p className="mt-6 text-center text-sm text-stone-500">No account? <Link href="/register" className="font-semibold text-brand hover:underline">Create one</Link></p>
-        <div className="mt-5 rounded-xl bg-stone-50 p-3 text-xs leading-relaxed text-stone-500">
-          Demo accounts (after seed): admin@bechedaw.test · buyer@bechedaw.test · seller@bechedaw.test
-        </div>
+        {/* Demo accounts (after seed):
+            admin@bechedaw.test
+            buyer@bechedaw.test
+            seller@bechedaw.test
+        */}
       </div>
     </div>
   );
