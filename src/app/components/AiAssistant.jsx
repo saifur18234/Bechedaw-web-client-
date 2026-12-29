@@ -71,9 +71,14 @@ export default function AiAssistant() {
                     <div className="mt-2 space-y-1.5">
                       {m.listings.map((l) => (
                         <Link key={l.id} href={`/listings/${l.id}`} onClick={() => setOpen(false)} className="flex items-center gap-2 rounded-lg border border-stone-200 bg-stone-50 px-2 py-1.5 text-xs font-medium text-stone-800 hover:border-brand">
-                          {l.image && <img src={l.image} alt="" className="h-8 w-8 rounded object-cover" />}
-                          <span className="flex-1 truncate">{l.title}</span>
-                          <span className="font-bold text-brand-dark">{formatBDT(l.price)}</span>
+                          {l.image && <img src={l.image} alt={l.title} className="h-9 w-9 shrink-0 rounded object-cover" />}
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate">{l.title}</span>
+                            <span className="block truncate text-[11px] font-normal capitalize text-stone-500">
+                              {[l.condition, l.category, l.location].filter(Boolean).join(" · ")}
+                            </span>
+                          </span>
+                          <span className="shrink-0 font-bold text-brand-dark">{formatBDT(l.price)}</span>
                         </Link>
                       ))}
                     </div>
