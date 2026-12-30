@@ -60,6 +60,39 @@ Express backend lives in the companion `app/` repository.
 - `lucide-react` icons, `react-hot-toast` notifications
 - Stripe publishable flow is backend-created (no frontend secret keys)
 
+## npm packages
+
+Packages declared in `package.json` (installed with `npm install`):
+
+### Dependencies
+
+| Package | Version |
+|---|---|
+| `@better-auth/mongo-adapter` | `^1.7.16` |
+| `@google/genai` | `^3.12.0` |
+| `@stripe/stripe-js` | `^10.5.1` |
+| `better-auth` | `^1.7.16` |
+| `lucide-react` | `^1.84.0` |
+| `mongodb` | `^7.8.0` |
+| `next` | `^16.5.3` |
+| `react` | `19.3.0` |
+| `react-dom` | `19.3.0` |
+| `react-hot-toast` | `^2.6.1` |
+| `react-icons` | `^5.7.0` |
+| `stripe` | `^23.4.0` |
+
+### Dev dependencies
+
+| Package | Version |
+|---|---|
+| `@tailwindcss/turbopack` | `^4` |
+| `@types/node` | `26.6.6` |
+| `@types/react` | `19.3.0` |
+| `babel-plugin-react-compiler` | `1.0.0` |
+| `eslint` | `^9` |
+| `eslint-config-next` | `16.4.5` |
+| `tailwindcss` | `^4` |
+
 ## Folder structure
 
 ```
